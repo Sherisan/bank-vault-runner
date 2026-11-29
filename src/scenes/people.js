@@ -501,7 +501,7 @@ export function drawPerson(ctx, x, y, sc, o) {
     if (pose === 'point') return side === 0 ? [0.3, 0.22] : [-0.3, -0.24];
     return side === 0 ? [0.12, 0.12] : [-0.12, -0.12];
   };
-  const drawLeg = (side, color) => {
+  const drawLeg = (side, color, far = false) => {
     const [th, sh] = legAngles(side);
     const knee = joint(hipX, hipY, th, B.leg);
     const foot = joint(knee[0], knee[1], sh, B.leg);
@@ -525,7 +525,10 @@ export function drawPerson(ctx, x, y, sc, o) {
       ctx.fillStyle = f.knee;
       ctx.beginPath(); ctx.arc(knee[0] + 2, knee[1], 5.6, 0, TAU); ctx.fill();
     }
-    const rot = moving ? sh * 0.4 : pose === 'slide' ? 1.2 : 0;
+    // the shoe follows the shin: a leg kicked back points its toe down, a leg reaching forward lifts the toe
+    // a foot on the ground stays flat; it tilts more the higher it lifts
+    const lift = Math.max(0, Math.min(1, -foot[1] / 16));
+    const rot = pose === 'slide' ? 1.2 : pose === 'ride' ? 0 : -sh * 0.62 * lift;
     ctx.save();
     ctx.translate(foot[0], foot[1]);
     ctx.rotate(rot);
@@ -533,13 +536,16 @@ export function drawPerson(ctx, x, y, sc, o) {
     ctx.fillStyle = INK;
     rr(ctx, -6.5, -6.5, 22, 11.5, 5.5);
     ctx.fill();
-    ctx.fillStyle = f.shoe;
+    // the far shoe is shaded so the two feet read as left and right
+    ctx.fillStyle = far ? shade(f.shoe, 0.62) : f.shoe;
     rr(ctx, -5, -5.2, 19, 8.8, 4.2);
     ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.16)';
-    ctx.beginPath(); ctx.ellipse(9.5, -2.5, 3.4, 1.8, 0, 0, TAU); ctx.fill();
-    if (f.sole) { ctx.fillStyle = f.sole; rr(ctx, -5.5, 1.4, 20.5, 3, 1.5); ctx.fill(); }
-    if (f.laces) {
+    if (!far) {
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      ctx.beginPath(); ctx.ellipse(9.5, -2.5, 3.4, 1.8, 0, 0, TAU); ctx.fill();
+    }
+    if (f.sole) { ctx.fillStyle = far ? shade(f.sole, 0.6) : f.sole; rr(ctx, -5.5, 1.4, 20.5, 3, 1.5); ctx.fill(); }
+    if (f.laces && !far) {
       ctx.strokeStyle = f.laces;
       ctx.lineWidth = 1.1;
       for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(1 + i * 2.6, -5); ctx.lineTo(2.6 + i * 2.6, -2.2); ctx.stroke(); }
@@ -588,7 +594,7 @@ export function drawPerson(ctx, x, y, sc, o) {
   if (f.scarf) drawScarf(ctx, sx, sy, t, wind, f.scarf);
 
   // back leg + back arm (behind the torso)
-  drawLeg(Math.PI, shade(f.pants));
+  drawLeg(Math.PI, shade(f.pants), true);
   let bagPos = null;
   if (o.bag) {
     const bx = sx - 6 - o.bag * 0.78, by = sy + o.bag * 0.2 + (moving ? Math.sin(ph * 2) * 2.4 : 0) + (pose === 'slide' ? 10 : 0);
