@@ -896,20 +896,30 @@ export function createVaultScene() {
         if (crashed) tgt = c.kind === 'dog' ? -64 * sc : (i === 0 ? 26 : 78 + (i - 1) * 48) * sc;
         else if (c.kind === 'dog') {
           tgt = w * (0.2 + 0.08 / Math.sqrt(v.mult));
-          c.bite = 0;
+          c.bite = 0; c.leap = 0; c.fast = false;
           if (running && sinceStart > w * 0.6) {
             if (c.nextLunge === undefined) c.nextLunge = time + 1.2;
             if (action) { c.lunge0 = -10; if (time > c.nextLunge - 0.8) c.nextLunge = time + 0.8; }
-            else if (time > c.nextLunge) { c.lunge0 = time; c.nextLunge = time + 3 + Math.random() * 2.5; c.dashed = false; }
-            const L = (time - (c.lunge0 ?? -10)) / 1.0;
+            else if (time > c.nextLunge) { c.lunge0 = time; c.nextLunge = time + 2 + Math.random() * 1.6; c.dashed = false; c.snapped = 0; sfx.bark?.(); }
+            // the K9 charges, leaps at the robber's legs snapping its jaws, then he bursts away
+            const L = (time - (c.lunge0 ?? -10)) / 1.25;
             if (L >= 0 && L < 1) {
-              const k = Math.sin(L * Math.PI);
-              tgt = lerp(tgt, 50 * sc, k);
-              c.bite = k;
-              if (!c.dashed && L > 0.4) {
+              c.fast = true;
+              if (L < 0.4) tgt = lerp(tgt, 42 * sc, easeOut(L / 0.4));
+              else if (L < 0.68) tgt = 42 * sc;
+              else tgt = lerp(42 * sc, tgt, easeOut((L - 0.68) / 0.32));
+              c.bite = L < 0.3 ? L / 0.3 : L < 0.75 ? 1 : 1 - (L - 0.75) / 0.25;
+              c.leap = L > 0.35 && L < 0.7 ? Math.sin(((L - 0.35) / 0.35) * Math.PI) : 0;
+              // jaws clack shut a few times right at his heels
+              const snaps = Math.floor(clamp((L - 0.4) / 0.09, 0, 3));
+              if (snaps > (c.snapped || 0)) {
+                c.snapped = snaps;
+                const mx = rx - c.gap + 40 * sc, my = gy - 34 * sc - c.leap * h * 0.06;
+                if (!reduced) for (let q = 0; q < 5; q++) fx.add({ kind: 'spark', x: mx, y: my, vx: (Math.random() * 0.8 + 0.2) * h * 0.6, vy: (Math.random() - 0.5) * h * 0.6, life: 0.22 });
+              }
+              if (!c.dashed && L > 0.55) {
                 c.dashed = true;
                 dashT = time;
-                sfx.bark?.();
                 for (let q = 0; q < 6; q++) fx.add({ kind: 'dust', x: rx, y: gy, vx: -speed * 0.4 - Math.random() * h * 0.2, vy: -h * Math.random() * 0.12, drag: 3, life: 0.6, r: h * 0.02, scroll: 1 });
               }
             }
@@ -917,7 +927,7 @@ export function createVaultScene() {
         }
         else tgt = w * (0.3 + 0.12 / Math.sqrt(v.mult)) + i * w * 0.075;
         if (running && c.kind === 'guard' && sinceStart < w * 0.4) tgt = rx + 120; // a moment after the alarm
-        c.gap = lerp(c.gap, tgt, Math.min(1, dt * (crashed ? 3.5 : c.kind === 'dog' ? 3 : 1.1)));
+        c.gap = lerp(c.gap, tgt, Math.min(1, dt * (crashed ? 3.5 : c.kind === 'dog' ? (c.fast ? 9 : 3) : 1.1)));
         c.ph += dt * (4 + Math.max(speed, crashed ? h * 0.4 : 0) / (h * 0.09)) * (c.kind === 'dog' ? 1.4 : 1);
       });
       if (car) {
@@ -953,7 +963,7 @@ export function createVaultScene() {
         if (c.kind === 'dog') {
           const facingLeft = crashed && c.gap < 0;
           if (facingLeft) { ctx.save(); ctx.translate(cx, cy); ctx.scale(-1, 1); drawDog(ctx, 0, 0, csc * 0.95, { ph: c.ph, t: time, pose: Math.abs(c.gap + 64 * sc) < 30 * sc ? 'bark' : 'run' }); ctx.restore(); }
-          else drawDog(ctx, cx, cy, csc * 0.95, { ph: c.ph, t: time, pose: 'run', bite: c.bite || 0 });
+          else drawDog(ctx, cx, cy - (c.leap || 0) * h * 0.06, csc * 0.95, { ph: c.ph, t: time, pose: 'run', bite: c.bite || 0 });
           return;
         }
         const grab = crashed && i === 0 && c.gap < 60 * sc;

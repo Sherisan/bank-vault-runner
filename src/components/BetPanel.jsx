@@ -1,10 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import { useEngine, useBalance, money } from '../hooks';
 import { unlockAudio } from '../engine/sound';
+import { wallet } from '../engine/wallet';
 
 const r2 = (n) => Math.round(n * 100) / 100;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const CHIPS = [10, 50, 100, 250];
+const CHIPS = [10, 50, 100, 500];
+// ZAR -> R, USD -> $, EUR -> €
+const curSign = (code) => {
+  if (!code) return '';
+  try {
+    const p = new Intl.NumberFormat('en', { style: 'currency', currency: code, currencyDisplay: 'narrowSymbol' }).formatToParts(0);
+    return p.find((x) => x.type === 'currency')?.value || code;
+  } catch { return code; }
+};
 
 function LiveWin({ engine, slot }) {
   const ref = useRef(null);
@@ -36,6 +45,8 @@ export default function BetPanel({ engine, slot, index }) {
   const s = useEngine(engine);
   const b = s.bets[slot];
   const balance = useBalance();
+  const cur = curSign(wallet.currency());
+  const withCur = (n) => (cur ? `${cur}${money(n)}` : money(n));
   const [draft, setDraft] = useState(b.amount.toFixed(2));
   const [autoDraft, setAutoDraft] = useState(b.autoCashAt.toFixed(2));
   const [editing, setEditing] = useState(false);
@@ -81,13 +92,13 @@ export default function BetPanel({ engine, slot, index }) {
     button = (
       <button className="btn btn-main btn-cancel" onClick={act} data-slot={slot}>
         <span className="btn-verb">Cancel bet</span>
-        <small>{s.phase === 'betting' && !b.queued ? `${money(b.stake)} in this round` : 'Waiting for the next round'}</small>
+        <small>{s.phase === 'betting' && !b.queued ? `${withCur(b.stake)} in this round` : 'Waiting for the next round'}</small>
       </button>
     );
   } else {
     button = (
       <button className="btn btn-main btn-bet" onClick={act} data-slot={slot} disabled={short || b.busy || s.conn !== 'online'}>
-        <span className="btn-verb">Bet {money(b.amount)}</span>
+        <span className="btn-verb">Bet {withCur(b.amount)}</span>
         <small>{s.conn !== 'online' ? 'Connecting…' : short ? 'Not enough balance' : s.phase === 'betting' ? 'Joins this round' : 'Joins the next round'}</small>
       </button>
     );
@@ -95,25 +106,29 @@ export default function BetPanel({ engine, slot, index }) {
 
   return (
     <section className={`bet-panel status-${b.status}`} aria-label={`Bet ${index}`}>
+      <h2 className="bet-tag"><span>Bet {index}</span></h2>
       <div className="bet-row">
         <div className="amount">
           <label className="sr-only" htmlFor={`${uid}-amt`}>Bet amount</label>
           <div className="stepper">
             <button className="step" aria-label="Decrease bet" disabled={locked} onClick={() => setAmount(b.amount / 2)}>½</button>
-            <input
-              id={`${uid}-amt`}
-              inputMode="decimal"
-              value={draft}
-              disabled={locked}
-              onFocus={() => setEditing(true)}
-              onChange={(e) => setDraft(e.target.value.replace(/[^0-9.,]/g, ''))}
-              onBlur={commitDraft}
-              onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-            />
+            <div className="amt-field">
+              {cur && <span className="amt-cur">{cur}</span>}
+              <input
+                id={`${uid}-amt`}
+                inputMode="decimal"
+                value={draft}
+                disabled={locked}
+                onFocus={() => setEditing(true)}
+                onChange={(e) => setDraft(e.target.value.replace(/[^0-9.,]/g, ''))}
+                onBlur={commitDraft}
+                onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+              />
+            </div>
             <button className="step" aria-label="Double bet" disabled={locked} onClick={() => setAmount(b.amount * 2)}>2×</button>
           </div>
           <div className="chips">
-            {CHIPS.map((c) => (
+            {CHIPS.filter((c) => c <= s.limits.maxBet).map((c) => (
               <button key={c} className={`chip${b.amount === c ? ' on' : ''}`} disabled={locked} onClick={() => setAmount(c)}>{c}</button>
             ))}
           </div>

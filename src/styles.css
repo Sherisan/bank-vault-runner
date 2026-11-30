@@ -623,6 +623,20 @@ html, body, #root { height: 100%; overflow: hidden; }
 .side-col { min-height: 0; gap: 10px; overflow: hidden; }
 .side-col .bets { flex: none; grid-template-columns: minmax(0, 1fr); }
 .live { flex: 1; min-height: 0; max-height: none; }
+/* Bet 1 / Bet 2 labels, and toggle labels that never wrap */
+.bet-tag { margin: 0 0 -2px; display: flex; align-items: center; gap: 8px; font-family: var(--font-ui); font-size: 11px; font-weight: 700; line-height: 1; letter-spacing: 0.14em; text-transform: uppercase; color: #ffe9b0; }
+.bet-tag span { padding: 3px 9px; border-radius: 999px; background: linear-gradient(180deg, color-mix(in srgb, var(--cash) 32%, var(--surface2)), var(--surface2)); border: 1px solid color-mix(in srgb, var(--cash) 55%, transparent); }
+.bet-tag::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, color-mix(in srgb, var(--cash) 35%, transparent), transparent); }
+.bet-panel.status-live .bet-tag span { color: #1b1300; background: linear-gradient(180deg, #fff1bf, #f2c14e); }
+.toggle-label { white-space: nowrap; }
+.amt-field { position: relative; display: flex; align-items: center; min-width: 0; }
+.amt-field input { flex: 1 1 auto; }
+.amt-cur { position: absolute; left: 8px; font-size: 15px; font-weight: 800; letter-spacing: .06em; color: #f2c14e; pointer-events: none; }
+.side-col .auto-row { gap: 6px 8px; }
+/* big screens: fill the width and scale the UI with --z (set in main.jsx) */
+.game { max-width: none; }
+.topbar, .kbd-hint, .stage-overlay > *, .side-col { zoom: var(--z, 1); }
+.game-grid { grid-template-columns: minmax(0, 1fr) calc(clamp(290px, 30vw, 380px) * var(--z, 1)); gap: calc(12px * var(--z, 1)); }
 @media (max-height: 680px) { .kbd-hint { display: none; } }
 @media (max-height: 540px) { .side-col .live { display: none; } }
 /* narrower windows: the stage on top, both bets side by side underneath */

@@ -45,7 +45,7 @@ export function createEngine(id, label) {
     players: new Map(),
     myLog: [],
     mult: 1,
-    limits: { minBet: 1, maxBet: 10000, maxWin: 500000, minAutoCashOut: 1.01, maxMultiplier: 1000, slots: 2 },
+    limits: { minBet: 1, maxBet: 500, maxWin: 500000, minAutoCashOut: 1.01, maxMultiplier: 1000, slots: 2 },
     fairness: { hash: '', nonce: null, prevSeed: '', prevHash: '' },
     me: '',
     lastWin: null,
