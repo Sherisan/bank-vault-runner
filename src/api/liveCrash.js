@@ -6,8 +6,9 @@
 // over SignalR (/livecrashhub) and converts server times to this page's clock.
 //
 // Session: the lobby launches the game as /?token=<jwt> (the token names the
-// game). In local dev, with no token in the URL, a demo token is fetched from
-// the API's /api/dev-token.
+// game). Opened without one, the game plays in demo mode: a demo token from the
+// API's /api/dev-token, with a pretend wallet. Demo tokens aren't saved, so
+// every reload starts a fresh demo with a full balance.
 
 import * as signalR from '@microsoft/signalr';
 
@@ -19,6 +20,8 @@ export class LiveCrashClient {
     this.gameId = gameId;
     this.conn = null;
     this.token = null;
+    /** true when playing with a demo balance (no lobby launch). */
+    this.demo = false;
     /** serverTime − Date.now(). */
     this.offset = 0;
     /** { round, tick, myBet, betPlaced, cashedOut, resync, status } */
@@ -31,13 +34,15 @@ export class LiveCrashClient {
   }
 
   async connect() {
-    await this.loadToken();
+    const fromUrl = await this.loadToken();
     try {
       return await this.open();
     } catch (e) {
-      // A saved dev token can outlive its 4 hours: get a fresh one.
-      if (!import.meta.env.DEV) throw e;
-      await this.fetchDevToken();
+      // A fresh launch token that fails is a real error. A saved session that
+      // has expired falls back to demo play.
+      if (fromUrl) throw e;
+      try { sessionStorage.removeItem(this.tokenKey); } catch {}
+      await this.fetchDemoToken();
       return this.open();
     }
   }
@@ -102,7 +107,8 @@ export class LiveCrashClient {
   }
 
   // Picks up the launch token (and drops it from the address bar so it isn't
-  // shared by copying the URL), falling back to a dev token locally.
+  // shared by copying the URL), falling back to demo play. Returns true when
+  // the token came from the URL on this load.
   async loadToken() {
     const key = this.tokenKey;
     const params = new URLSearchParams(window.location.search);
@@ -116,14 +122,15 @@ export class LiveCrashClient {
     } else {
       try { this.token = sessionStorage.getItem(key); } catch { this.token = null; }
     }
-    if (!this.token && import.meta.env.DEV) await this.fetchDevToken();
-    if (!this.token) throw new Error('No game session. Open the game from the lobby.');
+    if (this.token) { this.demo = false; return !!fromUrl; }
+    await this.fetchDemoToken();
+    return false;
   }
 
-  async fetchDevToken() {
+  async fetchDemoToken() {
     const res = await fetch(`${API_BASE}/api/dev-token?gameId=${encodeURIComponent(this.gameId)}`);
-    if (!res.ok) throw new Error("Can't reach the game server.");
+    if (!res.ok) throw new Error('Demo play is not available. Open the game from the lobby.');
     this.token = (await res.json()).token;
-    try { sessionStorage.setItem(this.tokenKey, this.token); } catch {}
+    this.demo = true;
   }
 }

@@ -205,6 +205,7 @@ export function createEngine(id, label) {
     st.fairness.prevHash = fair.previousServerSeed?.hash || '';
     st.me = mask(s.player.username || '');
     wallet.setCurrency(s.player.currency);
+    wallet.setDemo(client.demo);
     wallet.set(s.balance);
     st.history = s.state.history.map((h) => Number(h.crashPoint));
     for (const k of SLOT_KEYS) {

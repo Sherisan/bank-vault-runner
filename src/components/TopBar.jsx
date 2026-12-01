@@ -26,6 +26,7 @@ export default function TopBar() {
         <History engine={engine} />
       </div>
       <div className="wallet">
+        {wallet.demo() && <span className="demo-tag" title="Demo play: pretend money. Reload for a fresh balance.">DEMO</span>}
         <div className="balance" aria-live="polite">
           <span className="bal-label">Balance{wallet.currency() ? ` (${wallet.currency()})` : ''}</span>
           <span className="bal-amount">{balance === null ? '—' : money(balance)}</span>
